@@ -1,8 +1,7 @@
 # UniSpace
 
-The local-first CGX workspace. This repository owns the **UniSpace release contract** and its acceptance fixtures. The existing LightSpeed runtime and published reference remain with LightSpeed; this repository does not create a second runtime or mint a replacement object.
+The local-first CGX product. UniSpace owns its release manifest, Black Hole entry point and distribution decisions. The runtime and existing S91 public reference remain with LightSpeed. CGX.AI and CGX.CCC stay separate pinned dependencies.
 
-- [Owner release gate](https://github.com/NCNBOUWER/UniSpace/issues/1)
+[Product release review](docs/ACCEPTANCE.md) · [Five-Trit manifest](release/reference.ft5) · [Release tracker](https://github.com/NCNBOUWER/UniSpace/issues/1)
 
-The pinned S91 carrier is a public reference, not an operational installation. Native reception, independent peer readback, mobile acceptance, and a new distribution remain separate gates.
-
+Review candidate only. No new download, installer or operational runtime is published here.
