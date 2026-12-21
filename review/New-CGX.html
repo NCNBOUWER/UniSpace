@@ -5,9 +5,9 @@
 <style>body{margin:0;background:#0c1526;color:#edf4ff;font:16px system-ui}main{max-width:810px;margin:2rem auto;padding:1.5rem}section{padding:1rem 1.25rem;margin:1rem 0;border:1px solid #597295;border-radius:14px;background:#172640}label{display:block;margin:.8rem 0 .35rem}input:not([type=checkbox]),select,textarea{width:100%;box-sizing:border-box;padding:.65rem;background:#0c1526;color:#fff;border:1px solid #89a3c9;border-radius:7px}button{padding:.7rem 1rem;border:0;border-radius:7px;background:#a9dbff;color:#081a2d;font-weight:650}button:focus-visible,input:focus-visible{outline:3px solid #ffd978}li{margin:.45rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#b8cbe5}</style>
 <main><h1>New CGX</h1><p>Prepare a creation request for UniSpace. Nothing here mints, installs, reads file contents, or uploads data.</p>
 <form id="wizard">
-<section><h2>1. Name and place it</h2><label for="name">Object name</label><input id="name" required maxlength="80" placeholder="Example: Workshop">
-<label for="kind">Placement</label><select id="kind"><option value="root">Top-level object first</option><option value="child">Child of an accepted object</option></select>
-<label for="parent">Existing parent identity (children only)</label><input id="parent" placeholder="cgx:local:…"><small>The receiving writer must verify the parent and revision before minting.</small></section>
+<section><h2>1. Name and place it</h2><label for="name">Object name</label><input id="name" required maxlength="80" placeholder="Example: CCC">
+<label for="kind">Placement</label><select id="kind"><option value="root">Top-level object first</option><option value="child">Owned child of an accepted object</option><option value="facet">Internal facet of an accepted object</option><option value="link">Link to an independently owned object</option></select>
+<label for="parent">Existing owning or referring object identity (not for roots)</label><input id="parent" placeholder="cgx:local:…"><label for="declension">Declension or reference label (facets and links)</label><input id="declension" placeholder="Example: library-index"><label for="target">Existing target identity (links only)</label><input id="target" placeholder="cgx:local:…"><small>Use CCC, not CCC H1. Depth belongs to the verified ownership graph. A facet stays inside its owner; a link does not reparent its target.</small></section>
 <section><h2>2. Choose sources</h2><label for="files">Local files</label><input id="files" type="file" multiple><ul id="picked"></ul>
 <label for="links">Known or other source links</label><textarea id="links" rows="4" placeholder="One HTTPS reference per line"></textarea><small>Unchecked local files are excluded. Links are references pending review, not downloads.</small></section>
 <section><h2>3. Review</h2><button type="submit">Preview creation request</button> <button id="save" type="button" disabled>Save request JSON</button><p id="status" role="status"></p><pre id="preview"></pre></section>
@@ -16,8 +16,15 @@
 function request(input) {
  const name=String(input.name).trim().normalize('NFC');
  if (!name || name.length>80 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name) || /\.cgx$/i.test(name)) throw Error('Enter a Windows-safe object name without the .cgx suffix.');
- const parent=String(input.parent).trim();
- if (!['root','child'].includes(input.kind) || (input.kind==='root' && parent) || (input.kind==='child' && !/^cgx:local:[0-9a-f]{24}$/.test(parent))) throw Error('Choose a root with no parent, or supply a valid existing parent identity for a child.');
+ if (/(?:[\s_-]+)h[\s_-]*[1-5]$/i.test(name)) throw Error('Use the object name without a hydration-level suffix.');
+ const parent=String(input.parent||'').trim();
+ const target=String(input.target||'').trim();
+ const declension=String(input.declension||'').trim();
+ const id=/^cgx:local:[0-9a-f]{24}$/;
+ if (!['root','child','facet','link'].includes(input.kind) || (input.kind==='root' ? parent!=='' : !id.test(parent))) throw Error('Choose a root with no owner, or enter the existing owning or referring identity.');
+ const scoped=['facet','link'].includes(input.kind);
+ if (scoped ? !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(declension)||declension.length>64 : declension!=='') throw Error('Only facets and links use a declension label, such as library-index.');
+ if (input.kind==='link' ? !id.test(target)||target===parent : target!=='') throw Error('Only links use an existing target identity, distinct from the referring object.');
  const local=input.files.filter(f=>f.selected).map(f=>({name:f.name,bytes:f.size,mediaType:f.type||null,status:'needs-local-body'}));
  const references=[]; const seen=new Set();
  for(const line of input.links.split(/\r?\n/)){
@@ -27,9 +34,10 @@ function request(input) {
   u.hash='';
   if(!seen.has(u.href)){seen.add(u.href);references.push({url:u.href,status:'needs-rights-and-body-review'});}
  }
- if(!local.length&&!references.length)throw Error('Select at least one local file or known source link.');
+ if(input.kind==='link' && (local.length||references.length))throw Error('Link by identity; do not copy files or sources into the link.');
+ if(input.kind!=='link'&&!local.length&&!references.length)throw Error('Select at least one local file or known source link.');
  if(local.length>100||references.length>100)throw Error('Limit a request to 100 local files and 100 links.');
- return {schema:'unispace.windows.new-cgx.request/1',name,placement:input.kind,parent:parent||null,sources:{local,references},status:'review-only',minted:false,authority:'none'};
+ return {schema:'unispace.windows.new-cgx.request/2',name,placement:input.kind,relationship:{owner:input.kind==='child'||input.kind==='facet'?parent:null,referrer:input.kind==='link'?parent:null,target:target||null,declension:declension||null},independentIdentityRequested:['root','child'].includes(input.kind),hydrationDepth:'resolve-from-accepted-ownership',sources:{local,references},status:'review-only',minted:false,authority:'none'};
 }
 const el=id=>document.getElementById(id);
 let rows=[],plan=null;
@@ -46,7 +54,7 @@ function invalidate(){plan=null;el('save').disabled=true;el('preview').textConte
 el('wizard').addEventListener('input',invalidate);
 el('wizard').addEventListener('submit',e=>{
  e.preventDefault();invalidate();try{
-  plan=request({name:el('name').value,kind:el('kind').value,parent:el('parent').value,files:rows,links:el('links').value});
+  plan=request({name:el('name').value,kind:el('kind').value,parent:el('parent').value,target:el('target').value,declension:el('declension').value,files:rows,links:el('links').value});
   el('preview').textContent=JSON.stringify(plan,null,2);el('save').disabled=false;el('status').textContent='Review only. Nothing minted.';
  }catch(e){el('status').textContent=e.message;}
 });
