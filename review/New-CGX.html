@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>New CGX · UniSpace</title>
+<style>body{margin:0;background:#0c1526;color:#edf4ff;font:16px system-ui}main{max-width:810px;margin:2rem auto;padding:1.5rem}section{padding:1rem 1.25rem;margin:1rem 0;border:1px solid #597295;border-radius:14px;background:#172640}label{display:block;margin:.8rem 0 .35rem}input:not([type=checkbox]),select,textarea{width:100%;box-sizing:border-box;padding:.65rem;background:#0c1526;color:#fff;border:1px solid #89a3c9;border-radius:7px}button{padding:.7rem 1rem;border:0;border-radius:7px;background:#a9dbff;color:#081a2d;font-weight:650}button:focus-visible,input:focus-visible{outline:3px solid #ffd978}li{margin:.45rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#b8cbe5}</style>
+<main><h1>New CGX</h1><p>Prepare a creation request for UniSpace. Nothing here mints, installs, reads file contents, or uploads data.</p>
+<form id="wizard">
+<section><h2>1. Name and place it</h2><label for="name">Object name</label><input id="name" required maxlength="80" placeholder="Example: Workshop">
+<label for="kind">Placement</label><select id="kind"><option value="root">Top-level object first</option><option value="child">Child of an accepted object</option></select>
+<label for="parent">Existing parent identity (children only)</label><input id="parent" placeholder="cgx:local:…"><small>The receiving writer must verify the parent and revision before minting.</small></section>
+<section><h2>2. Choose sources</h2><label for="files">Local files</label><input id="files" type="file" multiple><ul id="picked"></ul>
+<label for="links">Known or other source links</label><textarea id="links" rows="4" placeholder="One HTTPS reference per line"></textarea><small>Unchecked local files are excluded. Links are references pending review, not downloads.</small></section>
+<section><h2>3. Review</h2><button type="submit">Preview creation request</button> <button id="save" type="button" disabled>Save request JSON</button><p id="status" role="status"></p><pre id="preview"></pre></section>
+</form></main>
+<script>
+function request(input) {
+ const name=String(input.name).trim().normalize('NFC');
+ if (!name || name.length>80 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name) || /\.cgx$/i.test(name)) throw Error('Enter a Windows-safe object name without the .cgx suffix.');
+ const parent=String(input.parent).trim();
+ if (!['root','child'].includes(input.kind) || (input.kind==='root' && parent) || (input.kind==='child' && !/^cgx:local:[0-9a-f]{24}$/.test(parent))) throw Error('Choose a root with no parent, or supply a valid existing parent identity for a child.');
+ const local=input.files.filter(f=>f.selected).map(f=>({name:f.name,bytes:f.size,mediaType:f.type||null,status:'needs-local-body'}));
+ const references=[]; const seen=new Set();
+ for(const line of input.links.split(/\r?\n/)){
+  if(!line.trim())continue;
+  const u=new URL(line.trim());
+  if(u.protocol!=='https:'||u.username||u.password||u.search)throw Error('Use HTTPS links without credentials or query tokens.');
+  u.hash='';
+  if(!seen.has(u.href)){seen.add(u.href);references.push({url:u.href,status:'needs-rights-and-body-review'});}
+ }
+ if(!local.length&&!references.length)throw Error('Select at least one local file or known source link.');
+ if(local.length>100||references.length>100)throw Error('Limit a request to 100 local files and 100 links.');
+ return {schema:'unispace.windows.new-cgx.request/1',name,placement:input.kind,parent:parent||null,sources:{local,references},status:'review-only',minted:false,authority:'none'};
+}
+const el=id=>document.getElementById(id);
+let rows=[],plan=null;
+el('files').addEventListener('change',()=>{
+ rows=[];el('picked').replaceChildren();
+ for(const f of el('files').files){
+  const row={name:f.name,size:f.size,type:f.type,selected:true}, li=document.createElement('li'), label=document.createElement('label'), box=document.createElement('input');
+  box.type='checkbox';box.checked=true;box.addEventListener('change',()=>{row.selected=box.checked;invalidate()});
+  label.append(box,document.createTextNode(' '+f.name+' ('+f.size+' bytes)'));li.append(label);el('picked').append(li);rows.push(row);
+ }
+ invalidate();
+});
+function invalidate(){plan=null;el('save').disabled=true;el('preview').textContent='';el('status').textContent='';}
+el('wizard').addEventListener('input',invalidate);
+el('wizard').addEventListener('submit',e=>{
+ e.preventDefault();invalidate();try{
+  plan=request({name:el('name').value,kind:el('kind').value,parent:el('parent').value,files:rows,links:el('links').value});
+  el('preview').textContent=JSON.stringify(plan,null,2);el('save').disabled=false;el('status').textContent='Review only. Nothing minted.';
+ }catch(e){el('status').textContent=e.message;}
+});
+el('save').addEventListener('click',()=>{
+ if(!plan)return;
+ const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)+'\n'],{type:'application/json'}));
+ a.href=url;a.download='New-CGX-Request.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+</script></html>
