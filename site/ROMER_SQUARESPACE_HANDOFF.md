@@ -37,3 +37,13 @@
 
 ## Sources checked
 GitHub product and LightSpeed READMEs, Römer MPL README, current CGX intake and release review, and BouwerBase D: carrier inventory readback. Local carrier filenames show presence, not executed service health.
+
+
+## 29 December 2026 — direct Squarespace Code Block update
+A Code Block-friendly fragment is now available at [romer-squarespace-embed.html](romer-squarespace-embed.html). Prefer this snippet to pasting the standalone document into Squarespace. The fragment scopes all CSS to `#romer-cgx-atlas`, uses no external script or secrets, keeps links to original public-safe sources and has search, category filter and reset actions. It does not connect to a local bridge.
+
+**Editor use:** copy the full fragment into a single existing Squarespace Code Block after confirming the target page. Keep the existing child page and prior blocks. Check the live editor's script policy; if inline scripts are removed, cards remain accessible and visible but filters will not work. Never insert a link to private runtime, DBR, workspace or credential resources.
+
+**Current source refresh:** BouwerBase `D:/UniSpace/Opener/Seven-Root-Readback.json` is a read-only adapter record with CGX S95, UniSpace S10 and Achilles S42. `Resident-Checks.json` records `grant:false` and `automatic:false` for sampled roles (dated 26 Dec); `Owner-Enrollment-Review.json` contains an ungranted owner challenge. These local review files are not public site data and should not be embedded or disclosed. No successful native job can be inferred.
+
+**Website state:** Git source is committed on a draft PR. Squarespace editor verification and actual publication remain unverified in this pass because the browser connection requires its originating context. Do not mark pages live or claim release from Git commits alone.
